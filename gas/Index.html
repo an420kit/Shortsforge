@@ -1,0 +1,55 @@
+<!doctype html><html><head><base target="_top"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0c1020;color:#f3f5ff;font:15px system-ui,Arial}
+main{max-width:950px;margin:auto;padding:22px}h1{margin:0;font-size:27px}.muted{color:#a7b0c5}
+.panel{background:#171d30;border:1px solid #303a55;border-radius:16px;padding:18px;margin:18px 0}
+input,button{font:inherit;border-radius:10px;padding:12px;border:1px solid #46516e;background:#101629;color:white}
+input{width:100%;margin:7px 0}button{background:#7959ec;border:0;font-weight:700;cursor:pointer}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.job{padding:13px;border:1px solid #35405c;border-radius:12px;margin:10px 0;background:#11182a}
+.row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.status{color:#cbbcff;font-weight:700}.clips a{color:#c9baff;margin:8px 12px 0 0;display:inline-block}
+@media(max-width:620px){main{padding:14px}.grid{grid-template-columns:1fr}}
+</style></head><body><main>
+<h1>🎬 ShortsForge Studio</h1><p class="muted">YouTube / Twitch → Vertical clips → Download</p>
+<section class="panel"><h2>नया वीडियो</h2>
+<label>वीडियो URL<input id="url" placeholder="YouTube या Twitch URL"></label>
+<div class="grid"><label>Clips की संख्या<input id="count" type="number" min="1" max="20" value="3"></label>
+<label>हर clip (सेकंड)<input id="seconds" type="number" min="5" max="90" value="30"></label></div>
+<p><button onclick="submitJob()">प्रोसेस शुरू करें</button> <button onclick="refresh()">Refresh</button></p>
+<div id="message" class="muted">अपना वीडियो URL डालें।</div></section>
+<section class="panel"><div class="row"><h2>Jobs</h2><span class="muted">Auto refresh: 15 sec</span></div><div id="jobs">लोड हो रहा है…</div></section>
+<p class="muted">MVP नोट: clips अभी वीडियो के अलग-अलग हिस्सों से बनते हैं; AI highlight detection, subtitles और Postiz publishing अभी सक्रिय नहीं हैं।</p>
+</main><script>
+const API_BASE = '<?= apiBase ?>';
+function setMessage(text){document.getElementById('message').textContent=text;}
+function submitJob(){
+ const url=document.getElementById('url').value.trim();
+ if(!url){setMessage('पहले वीडियो URL डालें।');return;}
+ setMessage('Job भेजा जा रहा है…');
+ google.script.run.withSuccessHandler(j=>{setMessage('Job शुरू: '+j.id);refresh();})
+ .withFailureHandler(e=>setMessage(e.message))
+ .submitVideo(url,document.getElementById('count').value,document.getElementById('seconds').value);
+}
+function refresh(){
+ google.script.run.withSuccessHandler(renderJobs).withFailureHandler(e=>{
+  document.getElementById('jobs').textContent=e.message;
+ }).getJobs();
+}
+function renderJobs(rows){
+ const root=document.getElementById('jobs');root.innerHTML='';
+ if(!rows.length){root.textContent='अभी कोई job नहीं है।';return;}
+ rows.forEach(j=>{
+  const card=document.createElement('div');card.className='job';
+  const head=document.createElement('div');head.className='row';
+  const id=document.createElement('b');id.textContent=j.id;
+  const status=document.createElement('span');status.className='status';status.textContent=j.status;
+  head.append(id,status);card.append(head);
+  const source=document.createElement('div');source.className='muted';source.textContent=j.url;card.append(source);
+  if(j.note){const note=document.createElement('div');note.className='muted';note.textContent=j.note;card.append(note);}
+  if(j.error){const error=document.createElement('div');error.textContent=j.error;error.style.color='#ff9d9d';card.append(error);}
+  const links=document.createElement('div');links.className='clips';
+  (j.clips||[]).forEach(c=>{const a=document.createElement('a');a.href=API_BASE+c.url;a.target='_blank';a.rel='noopener';a.textContent='↓ '+c.name;links.append(a);});
+  card.append(links);root.append(card);
+ });
+}
+refresh();setInterval(refresh,15000);
+</script></body></html>
